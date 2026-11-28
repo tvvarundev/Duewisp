@@ -13,33 +13,22 @@ struct AlarmActivity: Widget {
                 interval: snoozeInterval(context.state),
                 alarmID: context.state.alarmID
             )
-            .activityBackgroundTint(Color(red: 23.0 / 255, green: 19.0 / 255, blue: 34.0 / 255))
+            .padding(.horizontal, 16)
+            .padding(.vertical, 16)
+            .activityBackgroundTint(.black)
             .activitySystemActionForegroundColor(.white)
             .environment(\.colorScheme, .dark)
         } dynamicIsland: { context in
             let interval = snoozeInterval(context.state)
             return DynamicIsland {
-                DynamicIslandExpandedRegion(.leading) {
-                    Label("Snoozed", systemImage: "alarm")
-                        .font(.caption.weight(.semibold))
-                        .foregroundStyle(snoozeAccent)
-                }
-                DynamicIslandExpandedRegion(.trailing) {
-                    SnoozeCountdown(interval: interval, width: 64)
-                        .font(.headline.weight(.semibold))
-                }
                 DynamicIslandExpandedRegion(.bottom) {
-                    VStack(alignment: .leading, spacing: 8) {
-                        Text(context.attributes.presentation.alert.title)
-                            .font(.subheadline.weight(.medium))
-                            .lineLimit(2)
-                        if let interval {
-                            ringTime(interval.upperBound)
-                            SnoozeActions(alarmID: context.state.alarmID)
-                                .frame(maxWidth: .infinity, alignment: .trailing)
-                        }
-                    }
-                    .frame(maxWidth: .infinity, alignment: .leading)
+                    SnoozedAlarmCard(
+                        title: context.attributes.presentation.alert.title,
+                        interval: interval,
+                        alarmID: context.state.alarmID
+                    )
+                    .padding(.horizontal, 6)
+                    .padding(.vertical, 4)
                 }
             } compactLeading: {
                 alarmSymbol
@@ -71,44 +60,32 @@ private struct SnoozedAlarmCard: View {
     let alarmID: UUID
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 8) {
-            HStack(spacing: 8) {
+        HStack(spacing: 12) {
+            VStack(alignment: .leading, spacing: 5) {
+                Text(title)
+                    .font(.caption.weight(.medium))
+                    .lineLimit(2)
+
                 if let interval {
-                    VStack(alignment: .leading, spacing: 2) {
-                        Text("Snoozed")
-                            .font(.caption.weight(.semibold))
-                            .foregroundStyle(snoozeAccent)
-                        ringTime(interval.upperBound)
-                    }
-                    Spacer(minLength: 0)
-                    SnoozeCountdown(interval: interval, width: 80)
-                        .font(.title2.weight(.medium))
-                } else {
-                    Text(verbatim: "Duewisp")
-                        .font(.caption.weight(.semibold))
+                    let countdown = Text(.currentDate, format: .timer(countingDownIn: interval, showsHours: false))
+                        .monospacedDigit()
+                        .font(.title3.weight(.semibold))
+                        .foregroundColor(snoozeAccent)
+                    Text("\(countdown)  Rings at \(interval.upperBound, format: .dateTime.hour().minute())")
+                        .font(.caption)
+                        .foregroundStyle(.white.opacity(0.75))
+                        .lineLimit(2)
                 }
             }
-
-            Text(title)
-                .font(.subheadline.weight(.medium))
-                .lineLimit(2)
+            .frame(maxWidth: .infinity, alignment: .leading)
 
             if interval != nil {
                 SnoozeActions(alarmID: alarmID)
-                    .frame(maxWidth: .infinity, alignment: .trailing)
             }
         }
         .frame(maxWidth: .infinity, alignment: .leading)
-        .padding(.horizontal, 16)
-        .padding(.vertical, 12)
         .foregroundStyle(.white)
     }
-}
-
-private func ringTime(_ date: Date) -> some View {
-    Text("Rings at \(date, format: .dateTime.hour().minute())")
-        .font(.caption)
-        .foregroundStyle(.white.opacity(0.75))
 }
 
 private var snoozeAccent: Color {
@@ -118,27 +95,43 @@ private var snoozeAccent: Color {
 @available(iOS 26, *)
 private struct SnoozeActions: View {
     let alarmID: UUID
+    private let buttonDiameter: CGFloat = 50
+    private let buttonScale: CGFloat = 5.0 / 6.0
 
     var body: some View {
         ViewThatFits(in: .horizontal) {
-            HStack(spacing: 8) { buttons }
+            HStack(spacing: 10) { buttons }
             VStack(alignment: .trailing, spacing: 4) { buttons }
         }
-        .font(.footnote.weight(.semibold))
-        .buttonStyle(.bordered)
-        .buttonBorderShape(.capsule)
+        .font(.title3.weight(.semibold))
+        .labelStyle(.iconOnly)
+        .buttonBorderShape(.circle)
+        .controlSize(.large)
     }
 
     @ViewBuilder
     private var buttons: some View {
-        Button("Stop Alarm", intent: CompleteReminderAlarm(alarmID: alarmID, stopAlarm: true))
-            .tint(.white)
-            .accessibilityHint("Silences the alarm and leaves the reminder open")
+        Button(intent: CompleteReminderAlarm(alarmID: alarmID, stopAlarm: true)) {
+            Label("Stop Alarm", systemImage: "stop.fill")
+                .frame(minWidth: 24, minHeight: 24)
+        }
+        .buttonStyle(.bordered)
+        .tint(.white)
+        .fixedSize()
+        .scaleEffect(buttonScale)
+        .frame(width: buttonDiameter, height: buttonDiameter)
+        .accessibilityHint("Silences the alarm and leaves the reminder open")
 
         Button(intent: CompleteReminderAlarm(alarmID: alarmID)) {
             Label("Done", systemImage: "checkmark")
+                .frame(minWidth: 24, minHeight: 24)
+                .foregroundStyle(.black)
         }
+        .buttonStyle(.borderedProminent)
         .tint(snoozeAccent)
+        .fixedSize()
+        .scaleEffect(buttonScale)
+        .frame(width: buttonDiameter, height: buttonDiameter)
         .accessibilityLabel("Complete reminder")
     }
 }

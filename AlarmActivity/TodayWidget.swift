@@ -91,7 +91,7 @@ private struct TodayProvider: AppIntentTimelineProvider {
         let calendar = Calendar.current
         let tomorrow = calendar.dateInterval(of: .day, for: now)?.end ?? now.addingTimeInterval(86400)
         let changes = snapshot?.items.flatMap { item in
-            [item.availableAt, item.completionUnlockAt].compactMap { $0 }
+            [item.availableAt, item.completionUnlockAt, item.hasAlarm == true ? item.dueDate : nil].compactMap { $0 }
         }.filter { now < $0 && $0 < tomorrow } ?? []
         let dates = [now] + Set(changes).sorted()
         return Timeline(entries: dates.map { entry(at: $0, snapshot: snapshot, folder: configuration.folder) }, policy: .after(tomorrow))
@@ -235,7 +235,7 @@ private struct TodayWidgetView: View {
                                 .font(.footnote)
                                 .foregroundStyle(.secondary)
                                 .accessibilityLabel("From Calendar")
-                        } else if item.hasAlarm == true {
+                        } else if item.hasAlarm == true, let dueDate = item.dueDate, dueDate > entry.date {
                             Image(systemName: "alarm")
                                 .font(.footnote)
                                 .foregroundStyle(.secondary)

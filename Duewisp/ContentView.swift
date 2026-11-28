@@ -24,7 +24,6 @@ struct ContentView: View {
     @Query(sort: \ReminderFolder.name) private var folders: [ReminderFolder]
     @Query(sort: \AlarmGroup.name) private var alarmGroups: [AlarmGroup]
     @State private var selectedTab: AppTab = .reminders
-    @State private var tabBeforeSearch: AppTab = .reminders
     @State private var scheduledAlarmIDs: Set<UUID>?
     @State private var isAlarmPermissionDenied = false
     @State private var calendarStore: EKEventStore?
@@ -242,15 +241,6 @@ struct ContentView: View {
             ReminderEditor(reminder: request.reminder, initialFolder: request.folder, initialDueDate: request.dueDate)
                 .id(request.id)
         }
-        .onChange(of: selectedTab) { _, tab in
-            if tab != .search { tabBeforeSearch = tab }
-            isSearchPresented = tab == .search
-        }
-        .onChange(of: isSearchPresented) { _, isPresented in
-            if !isPresented && selectedTab == .search {
-                selectedTab = tabBeforeSearch
-            }
-        }
         .onChange(of: openedFolder) {
             pendingDeletionIDs = nil
             reminderEditMode = .inactive
@@ -296,12 +286,12 @@ struct ContentView: View {
 
     @ViewBuilder
     private var tabs: some View {
-        if #available(iOS 18.0, *) {
-            TabView(selection: $selectedTab) {
-                Tab("Reminders", systemImage: "checklist", value: .reminders) { reminderNavigation }
-                Tab("Alarms", systemImage: "alarm", value: .alarms) { alarmGroupsScreen }
-                Tab(value: .search, role: .search) { searchNavigation }
-            }
+        if #available(iOS 26.0, *) {
+            reminderTabs
+                .searchable(text: $searchText, prompt: "Search reminders")
+                .tabViewSearchActivation(.searchTabSelection)
+        } else if #available(iOS 18.0, *) {
+            reminderTabs
         } else {
             TabView(selection: $selectedTab) {
                 reminderNavigation
@@ -317,6 +307,15 @@ struct ContentView: View {
         }
     }
 
+    @available(iOS 18.0, *)
+    private var reminderTabs: some View {
+        TabView(selection: $selectedTab) {
+            Tab("Reminders", systemImage: "checklist", value: .reminders) { reminderNavigation }
+            Tab("Alarms", systemImage: "alarm", value: .alarms) { alarmGroupsScreen }
+            Tab(value: .search, role: .search) { searchNavigation }
+        }
+    }
+
     private var reminderNavigation: some View {
         NavigationStack { reminderHome }
     }
@@ -327,8 +326,15 @@ struct ContentView: View {
 
     private var searchNavigation: some View {
         NavigationStack {
-            searchResults
-                .searchable(text: $searchText, isPresented: $isSearchPresented, prompt: "Search reminders")
+            if #available(iOS 26.0, *) {
+                searchResults
+            } else {
+                searchResults
+                    .searchable(text: $searchText, isPresented: $isSearchPresented, prompt: "Search reminders")
+                    .task(id: selectedTab) {
+                        isSearchPresented = selectedTab == .search
+                    }
+            }
         }
     }
 
