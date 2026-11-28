@@ -288,7 +288,6 @@ struct ContentView: View {
     private var tabs: some View {
         if #available(iOS 26.0, *) {
             reminderTabs
-                .searchable(text: $searchText, prompt: "Search reminders")
                 .tabViewSearchActivation(.searchTabSelection)
         } else if #available(iOS 18.0, *) {
             reminderTabs
@@ -328,6 +327,13 @@ struct ContentView: View {
         NavigationStack {
             if #available(iOS 26.0, *) {
                 searchResults
+                    .searchable(
+                        text: $searchText, isPresented: $isSearchPresented,
+                        placement: .toolbar, prompt: "Search reminders"
+                    )
+                    .task(id: selectedTab) {
+                        isSearchPresented = selectedTab == .search
+                    }
             } else {
                 searchResults
                     .searchable(text: $searchText, isPresented: $isSearchPresented, prompt: "Search reminders")
