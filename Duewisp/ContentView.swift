@@ -1087,8 +1087,8 @@ struct ContentView: View {
                     label = dueDateLabel(for: dueDate, today: today, dateOnly: dateOnly)
                 }
                 let detail = reminderDateText(label, for: reminder)
-                return isActiveRepeat ? Text("\(detail) \(Image(systemName: "arrow.triangle.2.circlepath"))") : detail
-            } ?? (isActiveRepeat ? Text(Image(systemName: "arrow.triangle.2.circlepath")) : nil)
+                return isActiveRepeat ? Text("\(detail) \(Image(systemName: "repeat"))") : detail
+            } ?? (isActiveRepeat ? Text(Image(systemName: "repeat")) : nil)
             return (
                 id: ReminderRowID(reminder: reminder.persistentModelID, section: section),
                 reminder: reminder,
