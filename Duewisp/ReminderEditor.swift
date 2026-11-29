@@ -24,6 +24,7 @@ struct ReminderEditor: View {
     @State private var hasRepeatEndDate: Bool
     @State private var repeatEndDate: Date
     @State private var showingSaveError = false
+    @State private var legacyLastDone: Date?
     @FocusState private var titleFocused: Bool
     private let reminder: Reminder?
 
@@ -221,6 +222,23 @@ struct ReminderEditor: View {
                     } footer: {
                         Text("Regular repeats start from the selected date and default to today. Repeats after completion count from when you finish.")
                     }
+
+                    if repeats, let reminder, !reminder.isCompleted {
+                        Section("Repeat History") {
+                            if let lastDone = reminder.previousOccurrenceCompletedAt ?? legacyLastDone {
+                                LabeledContent("Last Done") {
+                                    Text(lastDone, format: .dateTime.day().month(.abbreviated).year())
+                                }
+                            } else {
+                                LabeledContent("Last Done", value: String(localized: "No completion recorded"))
+                            }
+                            if let nextDue = selectedDueDate {
+                                LabeledContent("Next Due") {
+                                    Text(nextDue.formatted(date: .abbreviated, time: hasDueTime ? .shortened : .omitted))
+                                }
+                            }
+                        }
+                    }
                 }
                 .onChange(of: expandedPicker) {
                     guard expandedPicker == .repeatInterval else { return }
@@ -230,6 +248,16 @@ struct ReminderEditor: View {
                 }
             }
             .scrollDismissesKeyboard(.interactively)
+            .task {
+                guard let reminder, reminder.previousOccurrenceCompletedAt == nil,
+                      let occurrenceID = reminder.generatedOccurrenceID else { return }
+                var previous = FetchDescriptor<Reminder>(
+                    predicate: #Predicate { $0.scheduledOccurrenceID == occurrenceID && $0.isCompleted },
+                    sortBy: [SortDescriptor(\.completedAt, order: .reverse)]
+                )
+                previous.fetchLimit = 1
+                legacyLastDone = try? modelContext.fetch(previous).first?.completedAt
+            }
             .onChange(of: selectedFolder) { titleFocused = false }
             .onChange(of: dueDate) { titleFocused = false }
             .onChange(of: snoozeMinutes) { titleFocused = false }

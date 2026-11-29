@@ -24,6 +24,7 @@ final class Reminder {
     var hasScheduledNextOccurrence: Bool?
     var scheduledOccurrenceID: UUID?
     var generatedOccurrenceID: UUID?
+    var previousOccurrenceCompletedAt: Date?
     var generatedOccurrenceWasEdited: Bool?
     var availableAt: Date?
     var earlyCompletionUnlockAt: Date?
@@ -84,6 +85,7 @@ final class Reminder {
         next.repeatEndDate = repeatEndDate
         let occurrenceID = UUID()
         next.generatedOccurrenceID = occurrenceID
+        next.previousOccurrenceCompletedAt = completedAt
         scheduledOccurrenceID = occurrenceID
         modelContext.insert(next)
         hasScheduledNextOccurrence = true
