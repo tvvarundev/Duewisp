@@ -213,20 +213,26 @@ private struct TodayWidgetView: View {
                             .font(.footnote)
                             .lineLimit(1)
                         Spacer(minLength: 0)
-                        if family != .systemSmall, item.calendarDay == nil, let dueDate = item.dueDate {
+                        if item.calendarDay == nil, let dueDate = item.dueDate {
                             let calendar = Calendar.current
-                            let overdueDays = calendar.dateComponents(
+                            let daysRemaining = calendar.dateComponents(
                                 [.day],
-                                from: calendar.startOfDay(for: dueDate),
-                                to: calendar.startOfDay(for: entry.date)
+                                from: calendar.startOfDay(for: entry.date),
+                                to: calendar.startOfDay(for: dueDate)
                             ).day ?? 0
-                            if overdueDays > 0 {
-                                Text("\(overdueDays)d ago")
+                            if daysRemaining > 0 {
+                                Text("\(daysRemaining)d left")
+                                    .font(.caption2)
+                                    .foregroundStyle(.secondary)
+                                    .fixedSize(horizontal: true, vertical: false)
+                                    .accessibilityLabel(daysRemaining == 1 ? Text("1 day left") : Text("\(daysRemaining) days left"))
+                            } else if daysRemaining < 0, family != .systemSmall {
+                                Text("\(-daysRemaining)d ago")
                                     .font(.caption2)
                                     .foregroundStyle(.red)
                                     .fixedSize(horizontal: true, vertical: false)
                                     .accessibilityLabel(Text(RelativeDateTimeFormatter().localizedString(
-                                        from: DateComponents(day: -overdueDays)
+                                        from: DateComponents(day: daysRemaining)
                                     )))
                             }
                         }

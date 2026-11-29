@@ -391,7 +391,7 @@ struct ContentView: View {
         .toolbar {
             reminderToolbar(for: nil)
             if !isSelectingReminders {
-                ToolbarItem(placement: .topBarTrailing) {
+                ToolbarItem(placement: .topBarLeading) {
                     Menu("Reminder Options", systemImage: "ellipsis.circle") {
                         Button("Add Folder", systemImage: "folder.badge.plus") {
                             folderToRename = nil
@@ -1074,9 +1074,21 @@ struct ContentView: View {
             } else {
                 badge = nil
             }
+            let isActiveRepeat = !reminder.isCompleted && repeatDetails(for: reminder) != nil
             let dateText = reminder.dueDate.map { dueDate in
-                reminderDateText(dueDateLabel(for: dueDate, today: today, dateOnly: reminder.isDateOnly == true), for: reminder)
-            }
+                let dateOnly = reminder.isDateOnly == true
+                let time = dueDate.formatted(date: .omitted, time: .shortened)
+                let label: String
+                if isActiveRepeat, let remaining = daysRemaining(until: dueDate, today: today) {
+                    label = remaining
+                } else if isActiveRepeat, Calendar.current.isDate(dueDate, inSameDayAs: today) {
+                    label = dateOnly ? String(localized: "Today") : String(localized: "Today at \(time)")
+                } else {
+                    label = dueDateLabel(for: dueDate, today: today, dateOnly: dateOnly)
+                }
+                let detail = reminderDateText(label, for: reminder)
+                return isActiveRepeat ? Text("\(detail) \(Image(systemName: "arrow.triangle.2.circlepath"))") : detail
+            } ?? (isActiveRepeat ? Text(Image(systemName: "arrow.triangle.2.circlepath")) : nil)
             return (
                 id: ReminderRowID(reminder: reminder.persistentModelID, section: section),
                 reminder: reminder,
@@ -1099,31 +1111,33 @@ struct ContentView: View {
                     .foregroundStyle(row.isCompleted ? .secondary : .primary)
 
                 if let dateText = row.dateText {
-                    dateText
-                        .font(.caption)
-                        .foregroundStyle(row.isOverdue ? Color.red : Color.secondary)
-                }
-
-                if let repeatDescription {
-                    Text(repeatDescription)
+                    let timing = dateText.foregroundColor(row.isOverdue ? .red : .secondary)
+                    if let badge = row.badge {
+                        Text("\(timing)\u{2002}\(badge)")
+                            .font(.caption)
+                            .foregroundStyle(.secondary)
+                    } else {
+                        timing.font(.caption)
+                    }
+                } else if let badge = row.badge {
+                    badge
                         .font(.caption)
                         .foregroundStyle(.secondary)
                 }
+
                 if isCompletedRepeat {
                     Group {
                         if let date = nextRepeatDate(for: reminder, in: occurrences) {
-                            Text("Next occurrence: \(date.formatted(date: .abbreviated, time: .omitted))")
+                            addingDaysRemaining(
+                                to: Text("Next occurrence: \(date.formatted(date: .abbreviated, time: .omitted))"),
+                                until: date, today: today
+                            )
                         } else {
                             Text("No upcoming occurrence")
                         }
                     }
                     .font(.caption)
                     .foregroundStyle(.secondary)
-                }
-                if let badge = row.badge {
-                    badge
-                        .font(.caption)
-                        .foregroundStyle(.secondary)
                 }
                 if isWaitingToComplete, let unlock = reminder.completionUnlockAt {
                     Text("Can be completed from \(unlock.formatted(date: .abbreviated, time: .shortened))")
@@ -1257,6 +1271,18 @@ struct ContentView: View {
             return Text("\(dueText) \(Image(systemName: "alarm"))")
         }
         return Text(dueText)
+    }
+
+    private func addingDaysRemaining(to text: Text, until date: Date, today: Date) -> Text {
+        guard let remaining = daysRemaining(until: date, today: today) else { return text }
+        return Text("\(text) · \(remaining)")
+    }
+
+    private func daysRemaining(until date: Date, today: Date) -> String? {
+        let calendar = Calendar.current
+        let days = calendar.dateComponents([.day], from: today, to: calendar.startOfDay(for: date)).day ?? 0
+        guard days > 0 else { return nil }
+        return days == 1 ? String(localized: "1 day left") : String(localized: "\(days) days left")
     }
 
     private func dueDateLabel(for dueDate: Date, today: Date, dateOnly: Bool) -> String {
