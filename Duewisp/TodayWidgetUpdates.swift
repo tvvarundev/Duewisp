@@ -1,9 +1,45 @@
 import Foundation
 import OSLog
 import SwiftData
+import UserNotifications
 import WidgetKit
 
 enum TodayWidgetUpdates {
+    static let badgesEnabledKey = "showsAppIconBadge"
+    @MainActor private static var pendingBadgeUpdate: Task<Void, Never>?
+
+    @MainActor
+    static func updateBadgePreference() {
+        updateBadge(requestPermission: UserDefaults.standard.bool(forKey: badgesEnabledKey))
+    }
+
+    @MainActor
+    private static func updateBadge(requestPermission: Bool = false) {
+        let previous = pendingBadgeUpdate
+        pendingBadgeUpdate = Task {
+            await previous?.value
+            let center = UNUserNotificationCenter.current()
+            let preferences = UserDefaults.standard
+            do {
+                if requestPermission, preferences.bool(forKey: badgesEnabledKey) {
+                    _ = try await center.requestAuthorization(options: [.badge])
+                }
+                guard await center.notificationSettings().badgeSetting == .enabled else { return }
+                let count: Int
+                if preferences.bool(forKey: badgesEnabledKey) {
+                    guard let snapshot = TodayWidgetSnapshot.read() else { return }
+                    count = snapshot.dueReminders(at: .now).count
+                } else {
+                    count = 0
+                }
+                try await center.setBadgeCount(count)
+            } catch {
+                Logger(subsystem: "com.duewisp.app", category: "Badge")
+                    .error("Could not update the app icon badge: \(error.localizedDescription, privacy: .private)")
+            }
+        }
+    }
+
     @MainActor
     static func recordCompletion(
         id: String, isCalendarEvent: Bool, from context: ModelContext
@@ -28,6 +64,7 @@ enum TodayWidgetUpdates {
 
         do {
             try JSONEncoder().encode(snapshot).write(to: url, options: .atomic)
+            if UserDefaults.standard.bool(forKey: badgesEnabledKey) { updateBadge() }
         } catch {
             refresh(from: context, reloadTimeline: false)
         }
@@ -80,9 +117,11 @@ enum TodayWidgetUpdates {
                 calendarItems: events.isEmpty ? nil : events,
                 completedCalendarIDs: completedIDs.isEmpty ? nil : completedIDs
             )
-            guard previous != snapshot else { return }
-            try JSONEncoder().encode(snapshot).write(to: url, options: .atomic)
-            if reloadTimeline { WidgetCenter.shared.reloadTimelines(ofKind: TodayWidgetSnapshot.kind) }
+            if previous != snapshot {
+                try JSONEncoder().encode(snapshot).write(to: url, options: .atomic)
+                if reloadTimeline { WidgetCenter.shared.reloadTimelines(ofKind: TodayWidgetSnapshot.kind) }
+            }
+            if UserDefaults.standard.bool(forKey: badgesEnabledKey) { updateBadge() }
         } catch {
             Logger(subsystem: "com.duewisp.app", category: "Widget")
                 .error("Could not refresh the Today widget: \(error.localizedDescription, privacy: .private)")

@@ -7,6 +7,7 @@ import UIKit
 private let reminderTitleInsetReduction: CGFloat = 4
 
 struct ContentView: View {
+    @AppStorage(TodayWidgetUpdates.badgesEnabledKey) private var showsAppIconBadge = false
     @AppStorage("showsCalendarItems") private var showsCalendarItems = false
     @AppStorage("showsBirthdays") private var showsBirthdays = true
     @AppStorage("showsAllDayEvents") private var showsAllDayEvents = true
@@ -127,6 +128,11 @@ struct ContentView: View {
     private var settings: some View {
         NavigationStack {
             Form {
+                Section {
+                    Toggle("App Icon Badge", isOn: $showsAppIconBadge)
+                } footer: {
+                    Text("Show the number of unfinished reminders due today or overdue.")
+                }
                 CalendarSettings(
                     isEnabled: $showsCalendarItems,
                     showsBirthdays: $showsBirthdays,
@@ -252,6 +258,9 @@ struct ContentView: View {
         }
         .onChange(of: [showsCalendarItems, showsBirthdays, showsAllDayEvents, showsTimedEvents], initial: true) {
             refreshTodayCalendar()
+        }
+        .onChange(of: showsAppIconBadge) {
+            TodayWidgetUpdates.updateBadgePreference()
         }
         .onChange(of: scenePhase) { _, phase in
             if phase == .active { refreshTodayCalendar() }

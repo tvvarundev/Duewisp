@@ -37,16 +37,19 @@ struct TodayWidgetSnapshot: Codable, Equatable {
         return try? JSONDecoder().decode(Self.self, from: data)
     }
 
-    func dueItems(at date: Date, calendar: Calendar = .current) -> [Item] {
-        let reminders = items.filter {
+    func dueReminders(at date: Date, calendar: Calendar = .current) -> [Item] {
+        items.filter {
             ($0.availableAt ?? .distantPast) <= date &&
                 $0.dueDate.map { calendar.compare($0, to: date, toGranularity: .day) != .orderedDescending } == true
         }
+    }
+
+    func dueItems(at date: Date, calendar: Calendar = .current) -> [Item] {
         let completedIDs = Set(completedCalendarIDs ?? [])
         let events = (calendarItems ?? []).filter { item in
             guard let day = item.calendarDay, let id = item.id else { return false }
             return calendar.isDate(day, inSameDayAs: date) && !completedIDs.contains(id)
         }
-        return reminders + events
+        return dueReminders(at: date, calendar: calendar) + events
     }
 }
