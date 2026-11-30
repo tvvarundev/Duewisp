@@ -30,6 +30,9 @@ struct ReminderWidgetSettings: WidgetConfigurationIntent {
 
     @Parameter(title: "Folder")
     var folder: WidgetReminderFolder?
+
+    @Parameter(title: "Show Date", default: true)
+    var showDate: Bool
 }
 
 struct WidgetReminderFolder: AppEntity {
@@ -61,6 +64,7 @@ private struct TodayEntry: TimelineEntry {
     var title = String(localized: "Today")
     var symbol = "calendar"
     var folderID = "today"
+    var showDate = true
     let items: [TodayWidgetSnapshot.Item]?
 
     var folderURL: URL? {
@@ -82,7 +86,7 @@ private struct TodayProvider: AppIntentTimelineProvider {
     }
 
     func snapshot(for configuration: ReminderWidgetSettings, in context: Context) async -> TodayEntry {
-        context.isPreview ? placeholder(in: context) : entry(at: .now, snapshot: TodayWidgetSnapshot.read(), folder: configuration.folder)
+        context.isPreview ? placeholder(in: context) : entry(at: .now, snapshot: TodayWidgetSnapshot.read(), configuration: configuration)
     }
 
     func timeline(for configuration: ReminderWidgetSettings, in context: Context) async -> Timeline<TodayEntry> {
@@ -94,19 +98,22 @@ private struct TodayProvider: AppIntentTimelineProvider {
             [item.availableAt, item.completionUnlockAt, item.hasAlarm == true ? item.dueDate : nil].compactMap { $0 }
         }.filter { now < $0 && $0 < tomorrow } ?? []
         let dates = [now] + Set(changes).sorted()
-        return Timeline(entries: dates.map { entry(at: $0, snapshot: snapshot, folder: configuration.folder) }, policy: .after(tomorrow))
+        return Timeline(entries: dates.map { entry(at: $0, snapshot: snapshot, configuration: configuration) }, policy: .after(tomorrow))
     }
 
-    private func entry(at date: Date, snapshot: TodayWidgetSnapshot?, folder: WidgetReminderFolder?) -> TodayEntry {
-        guard let folder, folder.id != "today" else {
-            return TodayEntry(date: date, items: snapshot?.dueItems(at: date))
+    private func entry(at date: Date, snapshot: TodayWidgetSnapshot?, configuration: ReminderWidgetSettings) -> TodayEntry {
+        guard let folder = configuration.folder, folder.id != "today" else {
+            return TodayEntry(date: date, showDate: configuration.showDate, items: snapshot?.dueItems(at: date))
         }
         let items = snapshot?.items.filter {
             ($0.availableAt ?? .distantPast) <= date &&
                 (folder.id == "inbox" ? $0.folderID == nil : $0.folderID == folder.id)
         }
         let name = snapshot?.folders?.first { $0.id == folder.id }?.name ?? folder.name
-        return TodayEntry(date: date, title: name, symbol: folder.id == "inbox" ? "tray" : "folder", folderID: folder.id, items: items)
+        return TodayEntry(
+            date: date, title: name, symbol: folder.id == "inbox" ? "tray" : "folder",
+            folderID: folder.id, showDate: configuration.showDate, items: items
+        )
     }
 }
 
@@ -115,6 +122,15 @@ private struct TodayWidgetView: View {
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
     let entry: TodayEntry
     @ScaledMetric(relativeTo: .body) private var iconWidth: CGFloat = 22
+    @ScaledMetric(relativeTo: .subheadline) private var headerTitleSize: CGFloat = 15
+    @ScaledMetric(relativeTo: .caption2) private var headerDateSize: CGFloat = 11
+    private static let headerTextCenter = VerticalAlignment(HeaderTextCenter.self)
+
+    private enum HeaderTextCenter: AlignmentID {
+        static func defaultValue(in dimensions: ViewDimensions) -> CGFloat {
+            dimensions[VerticalAlignment.center]
+        }
+    }
     private let iconSpacing: CGFloat = 8
     private var headerSpacing: CGFloat { family == .systemSmall ? 4 : 6 }
     @ScaledMetric(relativeTo: .footnote) private var rowSpacing: CGFloat = 10
@@ -168,23 +184,52 @@ private struct TodayWidgetView: View {
     }
 
     private var header: some View {
-        HStack(spacing: iconSpacing) {
+        let showsDate = entry.showDate && (family == .systemMedium || family == .systemLarge)
+        let titleFont = UIFont.systemFont(ofSize: headerTitleSize, weight: .semibold)
+        let dateFont = UIFont.systemFont(ofSize: headerDateSize, weight: .bold)
+
+        return HStack(spacing: iconSpacing) {
             Image(systemName: entry.symbol)
                 .frame(width: iconWidth)
                 .accessibilityHidden(true)
-            Text(entry.title)
-                .lineLimit(1)
-            Spacer(minLength: 0)
-            if let count = entry.items?.count, count > 0 {
-                Text(count, format: .number)
-                    .monospacedDigit()
-                    .accessibilityLabel(Text("\(count) remaining"))
-                    .privacySensitive()
+            HStack(alignment: showsDate ? Self.headerTextCenter : .center, spacing: iconSpacing) {
+                Text(entry.title)
+                    .lineLimit(1)
+                    .alignmentGuide(Self.headerTextCenter) { dimensions in
+                        dimensions[VerticalAlignment.firstTextBaseline] -
+                            titleFont.xHeight / 2
+                    }
+                if showsDate {
+                    Text(entry.date, format: .dateTime.year().month(.defaultDigits).day())
+                        .font(.caption2.weight(.bold))
+                        .fixedSize(horizontal: true, vertical: false)
+                        .alignmentGuide(Self.headerTextCenter) { dimensions in
+                            dimensions[VerticalAlignment.firstTextBaseline] -
+                                dateFont.capHeight / 2
+                        }
+                        .accessibilityLabel(Text(entry.date.formatted(date: .complete, time: .omitted)))
+                }
             }
+
+            Spacer(minLength: 0)
+            headerCount
         }
         .font(.subheadline.weight(.semibold))
         .foregroundStyle(Color("ReminderAccent"))
         .widgetAccentable()
+    }
+
+    @ViewBuilder
+    private var headerCount: some View {
+        if let count = entry.items?.count, count > 0 {
+            Text(count, format: .number)
+                .monospacedDigit()
+                .accessibilityLabel(Text("\(count) remaining"))
+                .privacySensitive()
+        } else {
+            Color.clear.frame(width: 0, height: 0)
+                .accessibilityHidden(true)
+        }
     }
 
     private func reminderList(_ items: [TodayWidgetSnapshot.Item], limit: Int, spacing: CGFloat) -> some View {
