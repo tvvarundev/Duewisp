@@ -205,14 +205,16 @@ private struct TodayWidgetView: View {
         let digitFont = UIFont.systemFont(ofSize: headerTitleSize, weight: .bold)
         let dateSize = headerTitleSize * titleFont.xHeight / digitFont.capHeight * 0.95
 
-        return HStack(spacing: 3) {
+        let tileSpacing: CGFloat = 2
+
+        return HStack(spacing: tileSpacing) {
             dateTile(Text(entry.date, format: .dateTime.day(.twoDigits)))
             dateTile(Text(entry.date, format: .dateTime.month(.twoDigits)))
             dateTile(Text(entry.date, format: .dateTime.year()))
         }
         .font(.system(size: dateSize, weight: .bold).monospacedDigit())
         .foregroundStyle(Color(uiColor: .systemBackground))
-        .padding(1.5)
+        .padding(tileSpacing)
         .background(Color("ReminderAccent"), in: RoundedRectangle(cornerRadius: 7, style: .continuous))
         .fixedSize(horizontal: true, vertical: false)
         .accessibilityElement(children: .ignore)
