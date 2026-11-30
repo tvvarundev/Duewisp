@@ -123,14 +123,6 @@ private struct TodayWidgetView: View {
     let entry: TodayEntry
     @ScaledMetric(relativeTo: .body) private var iconWidth: CGFloat = 22
     @ScaledMetric(relativeTo: .subheadline) private var headerTitleSize: CGFloat = 15
-    @ScaledMetric(relativeTo: .caption2) private var headerDateSize: CGFloat = 11
-    private static let headerTextCenter = VerticalAlignment(HeaderTextCenter.self)
-
-    private enum HeaderTextCenter: AlignmentID {
-        static func defaultValue(in dimensions: ViewDimensions) -> CGFloat {
-            dimensions[VerticalAlignment.center]
-        }
-    }
     private let iconSpacing: CGFloat = 8
     private var headerSpacing: CGFloat { family == .systemSmall ? 4 : 6 }
     @ScaledMetric(relativeTo: .footnote) private var rowSpacing: CGFloat = 10
@@ -185,38 +177,53 @@ private struct TodayWidgetView: View {
 
     private var header: some View {
         let showsDate = entry.showDate && (family == .systemMedium || family == .systemLarge)
-        let titleFont = UIFont.systemFont(ofSize: headerTitleSize, weight: .semibold)
-        let dateFont = UIFont.systemFont(ofSize: headerDateSize, weight: .bold)
 
         return HStack(spacing: iconSpacing) {
-            Image(systemName: entry.symbol)
-                .frame(width: iconWidth)
-                .accessibilityHidden(true)
-            HStack(alignment: showsDate ? Self.headerTextCenter : .center, spacing: iconSpacing) {
+            HStack(spacing: iconSpacing) {
+                Image(systemName: entry.symbol)
+                    .frame(width: iconWidth)
+                    .accessibilityHidden(true)
                 Text(entry.title)
                     .lineLimit(1)
-                    .alignmentGuide(Self.headerTextCenter) { dimensions in
-                        dimensions[VerticalAlignment.firstTextBaseline] -
-                            titleFont.xHeight / 2
-                    }
-                if showsDate {
-                    Text(entry.date, format: .dateTime.year().month(.defaultDigits).day())
-                        .font(.caption2.weight(.bold))
-                        .fixedSize(horizontal: true, vertical: false)
-                        .alignmentGuide(Self.headerTextCenter) { dimensions in
-                            dimensions[VerticalAlignment.firstTextBaseline] -
-                                dateFont.capHeight / 2
-                        }
-                        .accessibilityLabel(Text(entry.date.formatted(date: .complete, time: .omitted)))
-                }
+            }
+            .frame(minWidth: 0, maxWidth: .infinity, alignment: .leading)
+
+            if showsDate {
+                dateBadge
             }
 
-            Spacer(minLength: 0)
             headerCount
+                .frame(minWidth: showsDate ? 0 : nil, maxWidth: showsDate ? .infinity : nil, alignment: .trailing)
         }
         .font(.subheadline.weight(.semibold))
         .foregroundStyle(Color("ReminderAccent"))
         .widgetAccentable()
+    }
+
+    private var dateBadge: some View {
+        let titleFont = UIFont.systemFont(ofSize: headerTitleSize, weight: .semibold)
+        let digitFont = UIFont.systemFont(ofSize: headerTitleSize, weight: .bold)
+        let dateSize = headerTitleSize * titleFont.xHeight / digitFont.capHeight * 0.95
+
+        return HStack(spacing: 3) {
+            dateTile(Text(entry.date, format: .dateTime.day(.twoDigits)))
+            dateTile(Text(entry.date, format: .dateTime.month(.twoDigits)))
+            dateTile(Text(entry.date, format: .dateTime.year()))
+        }
+        .font(.system(size: dateSize, weight: .bold).monospacedDigit())
+        .foregroundStyle(Color(uiColor: .systemBackground))
+        .padding(1.5)
+        .background(Color("ReminderAccent"), in: RoundedRectangle(cornerRadius: 7, style: .continuous))
+        .fixedSize(horizontal: true, vertical: false)
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(Text(entry.date.formatted(date: .complete, time: .omitted)))
+    }
+
+    private func dateTile(_ text: Text) -> some View {
+        text
+            .padding(.horizontal, 3.5)
+            .padding(.vertical, 1.5)
+            .background(Color(uiColor: .systemBackground).opacity(0.18), in: RoundedRectangle(cornerRadius: 5, style: .continuous))
     }
 
     @ViewBuilder
@@ -273,7 +280,7 @@ private struct TodayWidgetView: View {
                                     .accessibilityLabel(daysRemaining == 1 ? Text("1 day left") : Text("\(daysRemaining) days left"))
                             } else if daysRemaining < 0, family != .systemSmall {
                                 Text("\(-daysRemaining)d ago")
-                                    .font(.caption2)
+                                    .font(.caption2.weight(.semibold))
                                     .foregroundStyle(.red)
                                     .fixedSize(horizontal: true, vertical: false)
                                     .accessibilityLabel(Text(RelativeDateTimeFormatter().localizedString(
