@@ -226,7 +226,10 @@ private struct TodayWidgetView: View {
         text
             .padding(.horizontal, 3.5)
             .frame(height: height)
-            .background(Color(uiColor: .systemBackground).opacity(0.18), in: RoundedRectangle(cornerRadius: 5, style: .continuous))
+            .background {
+                RoundedRectangle(cornerRadius: 5, style: .continuous)
+                    .fill(Color(uiColor: .systemBackground).opacity(0.20))
+            }
     }
 
     @ViewBuilder
