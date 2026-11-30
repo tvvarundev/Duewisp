@@ -394,9 +394,11 @@ struct ContentView: View {
             .navigationTitle(isSelectingReminders ? selectionTitle : name(for: destination))
             .navigationBarTitleDisplayMode(.inline)
             .toolbar { reminderToolbar(for: destination) }
+            .toolbar(isSelectingReminders ? .hidden : .automatic, for: .tabBar)
         }
         .navigationTitle(isSelectingReminders ? selectionTitle : String(localized: "Reminders"))
         .navigationBarTitleDisplayMode(.large)
+        .toolbar(isSelectingReminders ? .hidden : .automatic, for: .tabBar)
         .toolbar {
             reminderToolbar(for: nil)
             if !isSelectingReminders {
@@ -741,7 +743,7 @@ struct ContentView: View {
                     .labelStyle(.iconOnly)
                     .buttonStyle(.borderedProminent)
             }
-            ToolbarItemGroup(placement: .topBarLeading) {
+            ToolbarItemGroup(placement: .bottomBar) {
                 Button("Delete Selected Reminders", systemImage: "trash") {
                     let ids = Set(selectedReminderRows.map(\.reminder))
                     if !ids.isEmpty { pendingDeletionIDs = ids }
@@ -754,9 +756,11 @@ struct ContentView: View {
                     }
                     .labelStyle(.iconOnly)
                     .disabled(selectedReminderRows.isEmpty)
+                    Spacer()
                     Button("Select All", action: selectAllDeletedReminders)
                         .disabled(deletedReminders.isEmpty)
                 } else {
+                    Spacer()
                     Menu("Selection Options", systemImage: "ellipsis") {
                         Button("Mark as Completed", systemImage: "largecircle.fill.circle", action: completeSelectedReminders)
                             .disabled(completableSelection(at: .now).isEmpty)
