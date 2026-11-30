@@ -206,11 +206,12 @@ private struct TodayWidgetView: View {
         let dateSize = headerTitleSize * titleFont.xHeight / digitFont.capHeight * 0.95
 
         let tileSpacing: CGFloat = 2
+        let tileHeight = ceil(titleFont.lineHeight) - 2 * tileSpacing
 
         return HStack(spacing: tileSpacing) {
-            dateTile(Text(entry.date, format: .dateTime.day(.twoDigits)))
-            dateTile(Text(entry.date, format: .dateTime.month(.twoDigits)))
-            dateTile(Text(entry.date, format: .dateTime.year()))
+            dateTile(Text(entry.date, format: .dateTime.day(.twoDigits)), height: tileHeight)
+            dateTile(Text(entry.date, format: .dateTime.month(.twoDigits)), height: tileHeight)
+            dateTile(Text(entry.date, format: .dateTime.year()), height: tileHeight)
         }
         .font(.system(size: dateSize, weight: .bold).monospacedDigit())
         .foregroundStyle(Color(uiColor: .systemBackground))
@@ -221,10 +222,10 @@ private struct TodayWidgetView: View {
         .accessibilityLabel(Text(entry.date.formatted(date: .complete, time: .omitted)))
     }
 
-    private func dateTile(_ text: Text) -> some View {
+    private func dateTile(_ text: Text, height: CGFloat) -> some View {
         text
             .padding(.horizontal, 3.5)
-            .padding(.vertical, 1.5)
+            .frame(height: height)
             .background(Color(uiColor: .systemBackground).opacity(0.18), in: RoundedRectangle(cornerRadius: 5, style: .continuous))
     }
 
