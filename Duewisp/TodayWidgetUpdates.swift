@@ -60,6 +60,7 @@ enum TodayWidgetUpdates {
                 return
             }
             snapshot.items.remove(at: index)
+            snapshot.completionDates = (snapshot.completionDates ?? []) + [.now]
         }
 
         do {
@@ -104,6 +105,7 @@ enum TodayWidgetUpdates {
     static func refresh(
         from context: ModelContext,
         calendarItems: [TodayWidgetSnapshot.Item]? = nil,
+        calendarDays: [Date]? = nil,
         reloadTimeline: Bool = true
     ) {
         guard let url = TodayWidgetSnapshot.fileURL else { return }
@@ -143,12 +145,21 @@ enum TodayWidgetUpdates {
                     .intersection(eventIDs).sorted()
             }
             let repeats = repeatDays(for: reminders)
+            let dayStart = Calendar.current.startOfDay(for: .now)
+            let completedToday = FetchDescriptor<Reminder>(
+                predicate: #Predicate { $0.isCompleted && $0.deletedAt == nil && $0.completedAt != nil }
+            )
+            let completionDates = try context.fetch(completedToday)
+                .compactMap(\.completedAt).filter { $0 >= dayStart }.sorted()
+            let days = calendarDays ?? previous?.calendarDays ?? []
             let snapshot = TodayWidgetSnapshot(
                 folders: folders,
                 items: items,
                 calendarItems: events.isEmpty ? nil : events,
                 completedCalendarIDs: completedIDs.isEmpty ? nil : completedIDs,
-                repeatDays: repeats.isEmpty ? nil : repeats
+                repeatDays: repeats.isEmpty ? nil : repeats,
+                calendarDays: days.isEmpty ? nil : days,
+                completionDates: completionDates.isEmpty ? nil : completionDates
             )
             if previous != snapshot {
                 try JSONEncoder().encode(snapshot).write(to: url, options: .atomic)

@@ -473,7 +473,7 @@ struct ContentView: View {
     private func refreshTodayCalendar() {
         guard showsCalendarItems, EKEventStore.authorizationStatus(for: .event) == .fullAccess else {
             todayCalendarItems = []
-            TodayWidgetUpdates.refresh(from: modelContext, calendarItems: [])
+            TodayWidgetUpdates.refresh(from: modelContext, calendarItems: [], calendarDays: [])
             return
         }
         let store = calendarStore ?? EKEventStore()
@@ -485,7 +485,18 @@ struct ContentView: View {
             let events = TodayCalendarRows.load(from: store, calendar: calendar, at: tomorrow)
             widgetItems += widgetCalendarItems(events, on: tomorrow)
         }
-        TodayWidgetUpdates.refresh(from: modelContext, calendarItems: widgetItems)
+        TodayWidgetUpdates.refresh(
+            from: modelContext, calendarItems: widgetItems, calendarDays: widgetCalendarDays(from: store, around: today)
+        )
+    }
+
+    /// Days from two weeks back to three weeks ahead with an event of an enabled kind,
+    /// so the Lock Screen calendar can show them in bold.
+    private func widgetCalendarDays(from store: EKEventStore, around today: Date) -> [Date] {
+        (-14...21).compactMap { offset -> Date? in
+            guard let day = calendar.date(byAdding: .day, value: offset, to: today) else { return nil }
+            return TodayCalendarRows.load(from: store, calendar: calendar, at: day).contains(where: showsCalendarItem) ? day : nil
+        }
     }
 
     private func widgetCalendarItems(

@@ -6,7 +6,6 @@ import WidgetKit
 struct DuewispWidgets: WidgetBundle {
     var body: some Widget {
         TodayWidget()
-        LockScreenWidget()
         LockScreenDateWidget()
         LockScreenCalendarWidget()
         if #available(iOS 26, *) {
