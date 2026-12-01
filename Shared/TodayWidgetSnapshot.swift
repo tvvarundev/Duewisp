@@ -26,6 +26,8 @@ struct TodayWidgetSnapshot: Codable, Equatable {
     var items: [Item]
     var calendarItems: [Item]? = nil
     var completedCalendarIDs: [String]? = nil
+    /// Upcoming days of repeating reminders, projected by the app for the Lock Screen calendar.
+    var repeatDays: [Date]? = nil
 
     static var fileURL: URL? {
         FileManager.default.containerURL(forSecurityApplicationGroupIdentifier: group)?
@@ -42,6 +44,11 @@ struct TodayWidgetSnapshot: Codable, Equatable {
             ($0.availableAt ?? .distantPast) <= date &&
                 $0.dueDate.map { calendar.compare($0, to: date, toGranularity: .day) != .orderedDescending } == true
         }
+    }
+
+    /// Start-of-day dates that have an open reminder due, including projected repeats.
+    func reminderDays(calendar: Calendar = .current) -> Set<Date> {
+        Set((items.compactMap(\.dueDate) + (repeatDays ?? [])).map { calendar.startOfDay(for: $0) })
     }
 
     func dueItems(at date: Date, calendar: Calendar = .current) -> [Item] {

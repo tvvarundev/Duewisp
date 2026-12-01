@@ -70,6 +70,36 @@ enum TodayWidgetUpdates {
         }
     }
 
+    /// Days in the next three weeks when a regularly repeating reminder comes due again,
+    /// so the Lock Screen calendar can mark them before those occurrences exist.
+    /// Only future days are projected (an overdue repeat must not fill in past days),
+    /// and daily repeats are skipped because they would mark every day.
+    private static func repeatDays(for reminders: [Reminder], now: Date = .now, calendar: Calendar = .current) -> [Date] {
+        guard let end = calendar.date(byAdding: .day, value: 21, to: now) else { return [] }
+        let today = calendar.startOfDay(for: now)
+        var days = Set<Date>()
+        for reminder in reminders where reminder.hasScheduledNextOccurrence != true {
+            guard ReminderRepeatMode(rawValue: reminder.repeatMode ?? "") == .regularly,
+                  let unit = ReminderRepeatUnit(rawValue: reminder.repeatUnit ?? ""),
+                  let interval = reminder.repeatInterval,
+                  !(unit == .days && interval == 1),
+                  var due = reminder.dueDate else { continue }
+            let anchor = reminder.repeatAnchor ?? due
+            // Start from today so an overdue repeat jumps straight to its next future occurrence.
+            var after = max(due, today.addingTimeInterval(-1))
+            for _ in 0..<60 {
+                guard let next = ReminderRepeatMode.regularly.nextDate(
+                    dueDate: due, anchor: anchor, completedAt: after, interval: interval, unit: unit,
+                    endsOn: reminder.repeatEndDate, calendar: calendar
+                ), next > due, next <= end else { break }
+                days.insert(calendar.startOfDay(for: next))
+                due = next
+                after = next
+            }
+        }
+        return days.sorted()
+    }
+
     @MainActor
     static func refresh(
         from context: ModelContext,
@@ -85,7 +115,8 @@ enum TodayWidgetUpdates {
             )
             let encoder = JSONEncoder()
             encoder.outputFormatting = .sortedKeys
-            let items = try context.fetch(query).map { reminder in
+            let reminders = try context.fetch(query)
+            let items = try reminders.map { reminder in
                 TodayWidgetSnapshot.Item(
                     title: reminder.title,
                     id: try encoder.encode(reminder.persistentModelID).base64EncodedString(),
@@ -111,15 +142,17 @@ enum TodayWidgetUpdates {
                 completedIDs = Set(try context.fetch(completions).compactMap(\.calendarOccurrenceID))
                     .intersection(eventIDs).sorted()
             }
+            let repeats = repeatDays(for: reminders)
             let snapshot = TodayWidgetSnapshot(
                 folders: folders,
                 items: items,
                 calendarItems: events.isEmpty ? nil : events,
-                completedCalendarIDs: completedIDs.isEmpty ? nil : completedIDs
+                completedCalendarIDs: completedIDs.isEmpty ? nil : completedIDs,
+                repeatDays: repeats.isEmpty ? nil : repeats
             )
             if previous != snapshot {
                 try JSONEncoder().encode(snapshot).write(to: url, options: .atomic)
-                if reloadTimeline { WidgetCenter.shared.reloadTimelines(ofKind: TodayWidgetSnapshot.kind) }
+                if reloadTimeline { WidgetCenter.shared.reloadAllTimelines() }
             }
             if UserDefaults.standard.bool(forKey: badgesEnabledKey) { updateBadge() }
         } catch {
