@@ -1,4 +1,6 @@
+import CoreText
 import SwiftUI
+import UIKit
 import WidgetKit
 
 // MARK: - Date
@@ -136,11 +138,23 @@ private struct CalendarWeeksView: View {
         .frame(maxWidth: .infinity)
     }
 
+    /// The stem width of the bold rounded digits at `size`, measured from the font itself:
+    /// the capital "I" is a plain vertical stem, so its glyph width is the stroke thickness.
+    private static func boldStemWidth(size: CGFloat) -> CGFloat {
+        let bold = UIFont.systemFont(ofSize: size, weight: .bold)
+        let font = bold.fontDescriptor.withDesign(.rounded).map { UIFont(descriptor: $0, size: size) } ?? bold
+        var character: UniChar = 0x49 // "I"
+        var glyph = CGGlyph()
+        guard CTFontGetGlyphsForCharacters(font as CTFont, &character, &glyph, 1) else { return size * 0.15 }
+        var bounds = CGRect.zero
+        CTFontGetBoundingRectsForGlyphs(font as CTFont, .horizontal, &glyph, &bounds, 1)
+        return bounds.width > 0 ? bounds.width : size * 0.15
+    }
+
     /// Today keeps its filled circle; while items are left, a thin ring around it
     /// fills clockwise as today's reminders and events are completed.
     private var todayMarker: some View {
-        // Matches the visual weight of the bold numbers on the Lock Screen (1.4pt read as too thin on device).
-        let ringWidth: CGFloat = 2
+        let ringWidth = Self.boldStemWidth(size: cellSize)
         return ZStack {
             AccessoryWidgetBackground()
                 .clipShape(Circle())
