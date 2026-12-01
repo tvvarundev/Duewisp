@@ -139,6 +139,7 @@ struct ContentView: View {
                     showsAllDayEvents: $showsAllDayEvents,
                     showsTimedEvents: $showsTimedEvents
                 )
+                BackupSettingsSection()
             }
             .navigationTitle("Settings")
             .navigationBarTitleDisplayMode(.inline)
