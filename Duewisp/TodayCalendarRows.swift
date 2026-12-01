@@ -102,6 +102,7 @@ struct TodayCalendarRows: View {
     }
 
     var body: some View {
+        let now = Date.now
         ForEach(items) { item in
             let isMarking = markingIDs.contains(item.id)
             HStack(spacing: 0) {
@@ -124,7 +125,14 @@ struct TodayCalendarRows: View {
 
                 VStack(alignment: .leading, spacing: 2) {
                     Text(item.title)
-                    Text("From Calendar")
+                    Group {
+                        if item.kind == .timed {
+                            let timing = RelativeScheduleLabel.text(for: item.date, from: now, dateOnly: false)
+                            Text("\(timing)\u{2002}From Calendar")
+                        } else {
+                            Text("All day\u{2002}From Calendar")
+                        }
+                    }
                         .font(.caption)
                         .foregroundStyle(.secondary)
                 }

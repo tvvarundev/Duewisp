@@ -1071,7 +1071,8 @@ struct ContentView: View {
         _ reminders: [Reminder], in section: ReminderListSection, todayIDs: Set<PersistentIdentifier> = []
     ) -> some View {
         let blockedOccurrences = section == .upcoming ? Reminder.laterOpenOccurrences(in: self.reminders) : []
-        let today = Calendar.current.startOfDay(for: .now)
+        let now = Date.now
+        let today = calendar.startOfDay(for: now)
         let showsRepeatHistory = section == .completed
         let occurrences = showsRepeatHistory ? repeatOccurrences : [:]
         let rows = reminders.map { reminder in
@@ -1090,15 +1091,9 @@ struct ContentView: View {
             let isActiveRepeat = !reminder.isCompleted && repeatDetails(for: reminder) != nil
             let dateText = reminder.dueDate.map { dueDate in
                 let dateOnly = reminder.isDateOnly == true
-                let time = dueDate.formatted(date: .omitted, time: .shortened)
-                let label: String
-                if isActiveRepeat, let remaining = daysRemaining(until: dueDate, today: today) {
-                    label = remaining
-                } else if isActiveRepeat, Calendar.current.isDate(dueDate, inSameDayAs: today) {
-                    label = dateOnly ? String(localized: "Today") : String(localized: "Today at \(time)")
-                } else {
-                    label = dueDateLabel(for: dueDate, today: today, dateOnly: dateOnly)
-                }
+                let label = reminder.isCompleted
+                    ? dueDateLabel(for: dueDate, today: today, dateOnly: dateOnly)
+                    : RelativeScheduleLabel.text(for: dueDate, from: now, dateOnly: dateOnly, calendar: calendar)
                 let detail = reminderDateText(label, for: reminder)
                 return isActiveRepeat ? Text("\(detail) \(Image(systemName: "repeat"))") : detail
             } ?? (isActiveRepeat ? Text(Image(systemName: "repeat")) : nil)
@@ -1123,20 +1118,7 @@ struct ContentView: View {
                 Text(reminder.title)
                     .foregroundStyle(row.isCompleted ? .secondary : .primary)
 
-                if let dateText = row.dateText {
-                    let timing = dateText.foregroundColor(row.isOverdue ? .red : .secondary)
-                    if let badge = row.badge {
-                        Text("\(timing)\u{2002}\(badge)")
-                            .font(.caption)
-                            .foregroundStyle(.secondary)
-                    } else {
-                        timing.font(.caption)
-                    }
-                } else if let badge = row.badge {
-                    badge
-                        .font(.caption)
-                        .foregroundStyle(.secondary)
-                }
+                reminderTiming(row.dateText, badge: row.badge, isOverdue: row.isOverdue)
 
                 if isCompletedRepeat {
                     Group {
@@ -1284,6 +1266,22 @@ struct ContentView: View {
             return Text("\(dueText) \(Image(systemName: "alarm"))")
         }
         return Text(dueText)
+    }
+
+    @ViewBuilder
+    private func reminderTiming(_ dateText: Text?, badge: Text?, isOverdue: Bool) -> some View {
+        if let dateText {
+            let timing = dateText.foregroundColor(isOverdue ? .red : .secondary)
+            if let badge {
+                Text("\(timing)\u{2002}\(badge)")
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+            } else {
+                timing.font(.caption)
+            }
+        } else if let badge {
+            badge.font(.caption).foregroundStyle(.secondary)
+        }
     }
 
     private func addingDaysRemaining(to text: Text, until date: Date, today: Date) -> Text {
