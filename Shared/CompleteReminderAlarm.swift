@@ -78,11 +78,17 @@ struct CompleteWidgetReminder: LiveActivityIntent {
     @Parameter(title: "Calendar Event", default: false)
     var isCalendarEvent: Bool
 
+    /// The kind of the widget that was tapped. WidgetKit reloads only that widget after the
+    /// intent runs, so every other Duewisp widget is reloaded here to stay in step.
+    @Parameter(title: "Widget")
+    var sourceKind: String?
+
     init() {}
 
-    init(identifier: String, isCalendarEvent: Bool = false) {
+    init(identifier: String, isCalendarEvent: Bool = false, sourceKind: String? = nil) {
         self.identifier = identifier
         self.isCalendarEvent = isCalendarEvent
+        self.sourceKind = sourceKind
     }
 
     @MainActor
@@ -90,6 +96,7 @@ struct CompleteWidgetReminder: LiveActivityIntent {
         #if ALARM_ACTIVITY_EXTENSION
         try rejectExtensionExecution()
         #else
+        defer { TodayWidgetUpdates.reloadOtherWidgets(except: sourceKind) }
         let context = try DuewispApp.storage.get().mainContext
         if isCalendarEvent {
             try completeCalendarEvent(in: context)

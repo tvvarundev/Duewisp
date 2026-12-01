@@ -30,9 +30,24 @@ struct DateEntry: TimelineEntry {
 }
 
 struct DateProvider: TimelineProvider {
-    func placeholder(in context: Context) -> DateEntry { DateEntry(date: .now) }
+    func placeholder(in context: Context) -> DateEntry { Self.sample }
+
+    /// What the widget gallery shows: a few busy days and today partly done, like a real week.
+    static var sample: DateEntry {
+        let calendar = Calendar.current
+        let today = calendar.startOfDay(for: .now)
+        return DateEntry(
+            date: .now,
+            reminderDays: Set([-5, -2, 0, 2, 5, 9].compactMap { calendar.date(byAdding: .day, value: $0, to: today) }),
+            todayProgress: 0.6
+        )
+    }
 
     func getSnapshot(in context: Context, completion: @escaping (DateEntry) -> Void) {
+        if context.isPreview {
+            completion(Self.sample)
+            return
+        }
         let snapshot = TodayWidgetSnapshot.read()
         completion(DateEntry(date: .now, reminderDays: snapshot?.reminderDays() ?? [], todayProgress: snapshot?.progress(on: .now)))
     }
@@ -190,8 +205,4 @@ private struct CalendarWeeksView: View {
 }
 
 #Preview("Date", as: .accessoryInline) { LockScreenDateWidget() } timeline: { DateEntry(date: .now) }
-#Preview("Calendar", as: .accessoryRectangular) { LockScreenCalendarWidget() } timeline: {
-    DateEntry(date: .now, reminderDays: Set([0, 2, 5, 9].compactMap {
-        Calendar.current.date(byAdding: .day, value: $0, to: Calendar.current.startOfDay(for: .now))
-    }), todayProgress: 0.6)
-}
+#Preview("Calendar", as: .accessoryRectangular) { LockScreenCalendarWidget() } timeline: { DateProvider.sample }

@@ -491,10 +491,10 @@ struct ContentView: View {
         )
     }
 
-    /// Days from two weeks back to three weeks ahead with an event of an enabled kind,
-    /// so the Lock Screen calendar can show them in bold.
+    /// Days from a month back to six weeks ahead with an event of an enabled kind,
+    /// so the Lock Screen and Home Screen calendars can show them in bold.
     private func widgetCalendarDays(from store: EKEventStore, around today: Date) -> [Date] {
-        (-14...21).compactMap { offset -> Date? in
+        (-31...42).compactMap { offset -> Date? in
             guard let day = calendar.date(byAdding: .day, value: offset, to: today) else { return nil }
             return TodayCalendarRows.load(from: store, calendar: calendar, at: day).contains(where: showsCalendarItem) ? day : nil
         }

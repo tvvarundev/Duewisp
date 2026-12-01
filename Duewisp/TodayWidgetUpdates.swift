@@ -40,6 +40,18 @@ enum TodayWidgetUpdates {
         }
     }
 
+    /// After a widget's own button changes the data, WidgetKit reloads only the widget that was
+    /// tapped, so the other Duewisp widgets (Today, Calendar, Lock Screen) are reloaded here.
+    @MainActor
+    static func reloadOtherWidgets(except kind: String?) {
+        WidgetCenter.shared.getCurrentConfigurations { result in
+            guard case .success(let widgets) = result else { return }
+            for other in Set(widgets.map(\.kind)) where other != kind {
+                WidgetCenter.shared.reloadTimelines(ofKind: other)
+            }
+        }
+    }
+
     @MainActor
     static func recordCompletion(
         id: String, isCalendarEvent: Bool, from context: ModelContext
@@ -71,12 +83,12 @@ enum TodayWidgetUpdates {
         }
     }
 
-    /// Days in the next three weeks when a regularly repeating reminder comes due again,
-    /// so the Lock Screen calendar can mark them before those occurrences exist.
+    /// Days in the next six weeks when a regularly repeating reminder comes due again,
+    /// so the Lock Screen and Home Screen calendars can mark them before those occurrences exist.
     /// Only future days are projected (an overdue repeat must not fill in past days),
     /// and daily repeats are skipped because they would mark every day.
     private static func repeatDays(for reminders: [Reminder], now: Date = .now, calendar: Calendar = .current) -> [Date] {
-        guard let end = calendar.date(byAdding: .day, value: 21, to: now) else { return [] }
+        guard let end = calendar.date(byAdding: .day, value: 42, to: now) else { return [] }
         let today = calendar.startOfDay(for: now)
         var days = Set<Date>()
         for reminder in reminders where reminder.hasScheduledNextOccurrence != true {

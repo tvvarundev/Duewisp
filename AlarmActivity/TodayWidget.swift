@@ -6,6 +6,7 @@ import WidgetKit
 struct DuewispWidgets: WidgetBundle {
     var body: some Widget {
         TodayWidget()
+        HomeCalendarWidget()
         LockScreenDateWidget()
         LockScreenCalendarWidget()
         if #available(iOS 26, *) {
@@ -79,11 +80,23 @@ private struct TodayEntry: TimelineEntry {
 }
 
 private struct TodayProvider: AppIntentTimelineProvider {
-    func placeholder(in context: Context) -> TodayEntry {
-        let now = Date.now
-        return TodayEntry(date: now, items: [
-            .init(title: String(localized: "Review the budget"), dueDate: now, availableAt: nil),
-            .init(title: String(localized: "Call the dentist"), dueDate: now, availableAt: nil)
+    func placeholder(in context: Context) -> TodayEntry { Self.sample }
+
+    /// What the widget gallery and Xcode previews show: a realistic day, with ids so each row
+    /// gets its checklist circle like the real widget.
+    static var sample: TodayEntry {
+        let today = Calendar.current.startOfDay(for: .now)
+        return TodayEntry(date: .now, items: [
+            .init(title: String(localized: "Team stand-up"), id: "sample-event", dueDate: today.addingTimeInterval(9.5 * 3600),
+                  availableAt: nil, isDateOnly: false, calendarDay: today),
+            .init(title: String(localized: "Call the dentist"), id: "sample-alarm", dueDate: today.addingTimeInterval(15 * 3600),
+                  availableAt: nil, isDateOnly: false, hasAlarm: true),
+            .init(title: String(localized: "Review the budget"), id: "sample-today", dueDate: today,
+                  availableAt: nil, isDateOnly: true),
+            .init(title: String(localized: "Pay the rent"), id: "sample-overdue",
+                  dueDate: Calendar.current.date(byAdding: .day, value: -2, to: today), availableAt: nil, isDateOnly: true),
+            .init(title: String(localized: "Water the plants"), id: "sample-soon",
+                  dueDate: Calendar.current.date(byAdding: .day, value: 2, to: today), availableAt: nil, isDateOnly: true)
         ])
     }
 
@@ -262,50 +275,55 @@ private struct TodayWidgetView: View {
                             .frame(width: iconWidth, height: iconWidth)
                             .accessibilityLabel(Text("Completion available at \(unlock.formatted())"))
                     } else if let id = item.id {
-                        Toggle(isOn: false, intent: CompleteWidgetReminder(identifier: id, isCalendarEvent: item.calendarDay != nil)) {
+                        Toggle(isOn: false, intent: CompleteWidgetReminder(identifier: id, isCalendarEvent: item.calendarDay != nil, sourceKind: TodayWidgetSnapshot.kind)) {
                             Text("Complete \(item.title)")
                         }
                         .toggleStyle(ReminderChecklistToggleStyle(title: item.title, circleSize: iconWidth))
                         .id(id)
                     }
                     HStack(spacing: 8) {
+                        // The title takes all the width the row has; a Spacer here would cost
+                        // the HStack's 8pt spacing and truncate titles early in the small widget.
                         Text(item.title)
                             .font(.footnote)
                             .lineLimit(1)
-                        Spacer(minLength: 0)
-                        if item.calendarDay == nil, let dueDate = item.dueDate {
-                            let calendar = Calendar.current
-                            let daysRemaining = calendar.dateComponents(
-                                [.day],
-                                from: calendar.startOfDay(for: entry.date),
-                                to: calendar.startOfDay(for: dueDate)
-                            ).day ?? 0
-                            if daysRemaining > 0 {
-                                Text("\(daysRemaining)d left")
-                                    .font(.caption2)
-                                    .foregroundStyle(.secondary)
-                                    .fixedSize(horizontal: true, vertical: false)
-                                    .accessibilityLabel(daysRemaining == 1 ? Text("1 day left") : Text("\(daysRemaining) days left"))
-                            } else if daysRemaining < 0, family != .systemSmall {
-                                Text("\(-daysRemaining)d ago")
-                                    .font(.caption2.weight(.semibold))
-                                    .foregroundStyle(.red)
-                                    .fixedSize(horizontal: true, vertical: false)
-                                    .accessibilityLabel(Text(RelativeDateTimeFormatter().localizedString(
-                                        from: DateComponents(day: daysRemaining)
-                                    )))
+                            .frame(maxWidth: .infinity, alignment: .leading)
+                        // The small widget keeps rows to the circle and title: no trailing labels or icons.
+                        if family != .systemSmall {
+                            if item.calendarDay == nil, let dueDate = item.dueDate {
+                                let calendar = Calendar.current
+                                let daysRemaining = calendar.dateComponents(
+                                    [.day],
+                                    from: calendar.startOfDay(for: entry.date),
+                                    to: calendar.startOfDay(for: dueDate)
+                                ).day ?? 0
+                                if daysRemaining > 0 {
+                                    Text("\(daysRemaining)d left")
+                                        .font(.caption2)
+                                        .foregroundStyle(.secondary)
+                                        .fixedSize(horizontal: true, vertical: false)
+                                        .accessibilityLabel(daysRemaining == 1 ? Text("1 day left") : Text("\(daysRemaining) days left"))
+                                } else if daysRemaining < 0 {
+                                    Text("\(-daysRemaining)d ago")
+                                        .font(.caption2.weight(.semibold))
+                                        .foregroundStyle(.red)
+                                        .fixedSize(horizontal: true, vertical: false)
+                                        .accessibilityLabel(Text(RelativeDateTimeFormatter().localizedString(
+                                            from: DateComponents(day: daysRemaining)
+                                        )))
+                                }
                             }
-                        }
-                        if item.calendarDay != nil {
-                            Image(systemName: "calendar")
-                                .font(.footnote)
-                                .foregroundStyle(.secondary)
-                                .accessibilityLabel("From Calendar")
-                        } else if item.hasAlarm == true, let dueDate = item.dueDate, dueDate > entry.date {
-                            Image(systemName: "alarm")
-                                .font(.footnote)
-                                .foregroundStyle(.secondary)
-                                .accessibilityLabel("Alarm")
+                            if item.calendarDay != nil {
+                                Image(systemName: "calendar")
+                                    .font(.footnote)
+                                    .foregroundStyle(.secondary)
+                                    .accessibilityLabel("From Calendar")
+                            } else if item.hasAlarm == true, let dueDate = item.dueDate, dueDate > entry.date {
+                                Image(systemName: "alarm")
+                                    .font(.footnote)
+                                    .foregroundStyle(.secondary)
+                                    .accessibilityLabel("Alarm")
+                            }
                         }
                     }
                 }
@@ -320,7 +338,8 @@ private struct TodayWidgetView: View {
     }
 }
 
-private struct ReminderChecklistToggleStyle: ToggleStyle {
+/// Shared with the Home Screen calendar's medium widget.
+struct ReminderChecklistToggleStyle: ToggleStyle {
     let title: String
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     let circleSize: CGFloat
@@ -341,3 +360,8 @@ private struct ReminderChecklistToggleStyle: ToggleStyle {
         .accessibilityLabel(Text("Complete \(title)"))
     }
 }
+
+#Preview("Today, small", as: .systemSmall) { TodayWidget() } timeline: { TodayProvider.sample }
+#Preview("Today, medium", as: .systemMedium) { TodayWidget() } timeline: { TodayProvider.sample }
+#Preview("Today, large", as: .systemLarge) { TodayWidget() } timeline: { TodayProvider.sample }
+#Preview("Today, all clear", as: .systemMedium) { TodayWidget() } timeline: { TodayEntry(date: .now, items: []) }
