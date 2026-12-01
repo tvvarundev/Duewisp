@@ -17,6 +17,7 @@ struct AlarmGroupsView: View {
     @Environment(\.modelContext) private var modelContext
     @Environment(\.openURL) private var openURL
     @State private var showingNewGroup = false
+    @State private var showingGroupOrder = false
     @State private var groupToEdit: AlarmGroup?
     @State private var groupToDelete: AlarmGroup?
     @State private var showingDelete = false
@@ -30,6 +31,11 @@ struct AlarmGroupsView: View {
                         groupList(at: context.date)
                     }
                     .toolbar {
+                        ToolbarItem(placement: .topBarLeading) {
+                            Button("Reorder Alarm Groups", systemImage: "arrow.up.arrow.down") { showingGroupOrder = true }
+                                .labelStyle(.iconOnly)
+                                .disabled(groups.count < 2)
+                        }
                         ToolbarItem(placement: .topBarTrailing) {
                             Button("New Alarm Group", systemImage: "plus") { showingNewGroup = true }
                                 .labelStyle(.iconOnly)
@@ -51,6 +57,14 @@ struct AlarmGroupsView: View {
             .sheet(item: $groupToEdit) { group in
                 AlarmGroupEditor(group: group)
             }
+            .sheet(isPresented: $showingGroupOrder) {
+                FolderOrderEditor(folders: orderedGroups, title: "Reorder Alarm Groups", name: \.name) { order in
+                    for (index, group) in order.enumerated() {
+                        group.sortOrder = index
+                    }
+                    save()
+                }
+            }
             .alert("Delete Alarm Group?", isPresented: $showingDelete, presenting: groupToDelete) { group in
                 Button("Delete", role: .destructive) {
                     modelContext.delete(group)
@@ -61,6 +75,14 @@ struct AlarmGroupsView: View {
             .alert("Couldn’t Save Alarm Group", isPresented: $showingSaveError) {
                 Button("OK", role: .cancel) {}
             }
+        }
+    }
+
+    // Groups never reordered have no sortOrder and stay alphabetical after the ordered ones.
+    private var orderedGroups: [AlarmGroup] {
+        groups.sorted {
+            let lhs = $0.sortOrder ?? Int.max, rhs = $1.sortOrder ?? Int.max
+            return lhs != rhs ? lhs < rhs : $0.name.localizedStandardCompare($1.name) == .orderedAscending
         }
     }
 
@@ -75,7 +97,7 @@ struct AlarmGroupsView: View {
                     Text("Duewisp needs alarm access before enabled groups can ring.")
                 }
             }
-            ForEach(groups) { group in
+            ForEach(orderedGroups) { group in
                 let days = group.repeatDays ?? []
                 let enabledTimes = group.alarms.filter(\.isEnabled)
                 let future = enabledTimes.compactMap { alarm -> (id: UUID, date: Date)? in

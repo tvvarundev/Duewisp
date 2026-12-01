@@ -3,10 +3,17 @@ import SwiftUI
 struct FolderOrderEditor<Folder: Hashable>: View {
     @Environment(\.dismiss) private var dismiss
     @State private var folders: [Folder]
+    let title: LocalizedStringKey
     let name: (Folder) -> String
     let saveOrder: ([Folder]) -> Void
 
-    init(folders: [Folder], name: @escaping (Folder) -> String, saveOrder: @escaping ([Folder]) -> Void) {
+    init(
+        folders: [Folder],
+        title: LocalizedStringKey = "Reorder Folders",
+        name: @escaping (Folder) -> String,
+        saveOrder: @escaping ([Folder]) -> Void
+    ) {
+        self.title = title
         self.name = name
         self.saveOrder = saveOrder
         _folders = State(initialValue: folders)
@@ -23,7 +30,7 @@ struct FolderOrderEditor<Folder: Hashable>: View {
                 }
             }
             .environment(\.editMode, .constant(.active))
-            .navigationTitle("Reorder Folders")
+            .navigationTitle(title)
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {

@@ -7,6 +7,7 @@ final class AlarmGroup {
     var isEnabled: Bool
     var dateEnabled: Bool?
     var repeatDays: [Int]?
+    var sortOrder: Int?
 
     @Relationship(deleteRule: .cascade, inverse: \GroupedAlarm.group)
     var alarms: [GroupedAlarm] = []
