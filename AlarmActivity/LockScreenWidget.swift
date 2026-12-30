@@ -108,6 +108,7 @@ private struct CalendarWeeksView: View {
     /// Letters and numbers share one size and weight: in SF Rounded, capitals and
     /// lining figures have the same cap height, so they read as optically equal.
     private let cellSize: CGFloat = 9.5
+    private let todayDiameter: CGFloat = 15.5
 
     /// Weekday letters in the phone's order, starting on its first weekday.
     private var weekdaySymbols: [String] {
@@ -173,7 +174,7 @@ private struct CalendarWeeksView: View {
         return ZStack {
             AccessoryWidgetBackground()
                 .clipShape(Circle())
-                .frame(width: 12.5, height: 12.5)
+                .frame(width: todayDiameter, height: todayDiameter)
             if let progress = todayProgress, progress < 1 {
                 Circle()
                     .stroke(lineWidth: ringWidth)
@@ -185,24 +186,49 @@ private struct CalendarWeeksView: View {
                     .widgetAccentable()
             }
         }
-        .frame(width: 16.5, height: 16.5)
+        .frame(width: 18.5, height: 18.5)
     }
 
     private func dayCell(_ day: Date) -> some View {
         let isToday = calendar.isDate(day, inSameDayAs: date)
         // Days with open reminders are bold and bright; the rest are dimmed.
         let isHighlighted = isToday || reminderDays.contains(calendar.startOfDay(for: day))
-        return Text(day, format: .dateTime.day())
-            .font(.system(size: cellSize, weight: isHighlighted ? .bold : .medium, design: .rounded).monospacedDigit())
-            .foregroundStyle(isHighlighted ? .primary : .secondary)
-            .minimumScaleFactor(0.7)
-            .frame(width: 17, height: 15)
-            .background {
-                if isToday { todayMarker }
+        return Group {
+            if isToday {
+                todayMarker.overlay {
+                    CenteredDayNumber(day: day, size: cellSize, weight: .bold)
+                }
+            } else {
+                Text(day, format: .dateTime.day())
+                    .font(.system(size: cellSize, weight: isHighlighted ? .bold : .medium, design: .rounded).monospacedDigit())
+                    .minimumScaleFactor(0.7)
             }
-            .widgetAccentable(isToday)
+        }
+        .foregroundStyle(isHighlighted ? .primary : .secondary)
+        .frame(width: 17, height: 15)
+        .widgetAccentable(isToday)
     }
 }
 
 #Preview("Date", as: .accessoryInline) { LockScreenDateWidget() } timeline: { DateEntry(date: .now) }
 #Preview("Calendar", as: .accessoryRectangular) { LockScreenCalendarWidget() } timeline: { DateProvider.sample }
+
+// Align the visible digit outlines to the marker, excluding font leading and side bearings.
+struct CenteredDayNumber: View {
+    let day: Date
+    let size: CGFloat
+    let weight: UIFont.Weight
+
+    var body: some View {
+        let digits = day.formatted(.dateTime.day())
+        let base = UIFont.monospacedDigitSystemFont(ofSize: size, weight: weight)
+        let font = base.fontDescriptor.withDesign(.rounded).map { UIFont(descriptor: $0, size: size) } ?? base
+        let line = CTLineCreateWithAttributedString(NSAttributedString(string: digits, attributes: [.font: font]))
+        let bounds = CTLineGetBoundsWithOptions(line, .useGlyphPathBounds)
+        Text(verbatim: digits)
+            .font(Font(font))
+            .fixedSize()
+            .alignmentGuide(HorizontalAlignment.center) { _ in bounds.midX }
+            .alignmentGuide(VerticalAlignment.center) { $0[.firstTextBaseline] - bounds.midY }
+    }
+}

@@ -156,8 +156,8 @@ private struct MonthGrid: View {
                                 Group {
                                     if let day = monthWeeks[row][column] {
                                         DayCell(
-                                            day: day, entry: entry, fontSize: fontSize,
-                                            markerSize: min(cellWidth - 1, cellHeight + 3)
+                                            day: day, entry: entry, fontSize: min(fontSize, cellWidth * 0.46),
+                                            markerSize: min(cellWidth * 1.09, cellHeight * 1.28)
                                         )
                                     } else {
                                         Color.clear
@@ -201,26 +201,33 @@ private struct DayCell: View {
         let isBusy = entry.reminderDays.contains(calendar.startOfDay(for: day))
         // Days with something due are drawn in the accent colour rather than bold,
         // so the grid keeps the same light weight as the list beside it.
-        Text(day, format: .dateTime.day())
-            .font(.system(size: fontSize, weight: isToday ? .semibold : .medium, design: .rounded).monospacedDigit())
-            .foregroundStyle(isToday ? Color(uiColor: .systemBackground) : isBusy ? accent : Color.secondary)
-            .minimumScaleFactor(0.7)
-            .frame(maxWidth: .infinity, maxHeight: .infinity)
-            .background {
-                if isToday { todayMarker }
+        Group {
+            if isToday {
+                todayMarker.overlay {
+                    CenteredDayNumber(day: day, size: fontSize, weight: .semibold)
+                }
+            } else {
+                Text(day, format: .dateTime.day())
+                    .font(.system(size: fontSize, weight: .medium, design: .rounded).monospacedDigit())
+                    .minimumScaleFactor(0.7)
             }
-            .widgetAccentable(isBusy && !isToday)
+        }
+        .foregroundStyle(isToday ? Color(uiColor: .systemBackground) : isBusy ? accent : Color.secondary)
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
+        .widgetAccentable(isBusy && !isToday)
     }
 
     /// A filled accent circle; while items are left today, a thin ring around it
     /// fills clockwise as they are completed (as on the Lock Screen calendar).
+    private var ringWidth: CGFloat { fontSize * 0.15 }
+    private var showsRing: Bool { entry.todayProgress.map { $0 < 1 } ?? false }
+    private var fillDiameter: CGFloat { max(1, markerSize - (showsRing ? 2 * (ringWidth + fontSize * 0.07) : 0)) }
+
     private var todayMarker: some View {
-        let ringWidth = max(1.5, fontSize * 0.14)
-        let showsRing = entry.todayProgress.map { $0 < 1 } ?? false
         return ZStack {
             Circle()
                 .fill(accent)
-                .padding(showsRing ? ringWidth + 1 : 0)
+                .frame(width: fillDiameter, height: fillDiameter)
             if showsRing, let progress = entry.todayProgress {
                 Circle()
                     .strokeBorder(accent.opacity(0.25), lineWidth: ringWidth)
