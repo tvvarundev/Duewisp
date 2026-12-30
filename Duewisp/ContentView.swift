@@ -140,6 +140,9 @@ struct ContentView: View {
                     showsTimedEvents: $showsTimedEvents
                 )
                 BackupSettingsSection()
+                #if DEBUG
+                BuildExpirySection()
+                #endif
             }
             .navigationTitle("Settings")
             .navigationBarTitleDisplayMode(.inline)
